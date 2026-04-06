@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>牧場体験 予約管理アプリ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --blue: #1a73e8;
+    --blue-light: #e8f0fe;
+    --blue-dark: #1558b0;
+    --green: #0f6e56;
+    --green-light: #e1f5ee;
+    --text: #1a1a2e;
+    --text-sub: #5f6368;
+    --text-hint: #9aa0a6;
+    --bg: #f8f9fa;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --radius: 12px;
+    --radius-sm: 8px;
+    /* ステータス色 */
+    --s-confirmed: #e8f5e9;
+    --s-confirmed-text: #2e7d32;
+    --s-confirmed-border: #a5d6a7;
+    --s-cancel: #ffebee;
+    --s-cancel-text: #c62828;
+    --s-cancel-border: #ef9a9a;
+    --s-denied: #fff8e1;
+    --s-denied-text: #e65100;
+    --s-denied-border: #ffcc80;
+    --s-request: #e3f2fd;
+    --s-request-text: #1565c0;
+    --s-request-border: #90caf9;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ===== HEADER ===== */
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .app-header h1 { font-size: 16px; font-weight: 700; color: var(--blue); letter-spacing: -0.3px; }
+  .app-header span { font-size: 12px; color: var(--text-hint); }
+
+  /* ===== MAIN ===== */
+  .main { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+
+  /* ===== INPUT SECTION ===== */
+  .input-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .input-card .card-title {
+    font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .input-card label { font-size: 12px; color: var(--text-sub); display: block; margin-bottom: 8px; }
+  .input-card textarea {
+    width: 100%;
+    min-height: 80px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    resize: vertical;
+    outline: none;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+  .input-card textarea:focus { border-color: var(--blue); }
+  .input-card textarea::placeholder { color: var(--text-hint); }
+
+  .hint-box {
+    background: #e8f0fe;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #1a56a8;
+    margin-bottom: 10px;
+    line-height: 1.7;
+  }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 18px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--bg); }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.primary:hover { background: var(--blue-dark); }
+  .btn.ghost { color: var(--text-sub); }
+
+  /* ===== FILTER BAR ===== */
+  .filter-bar {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .filter-bar label { font-size: 12px; font-weight: 500; color: var(--text-sub); }
+  .filter-bar select {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+  .filter-bar select:focus { border-color: var(--blue); }
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--blue-light);
+    color: var(--blue);
+  }
+
+  /* ===== METRICS ===== */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+  .metric {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .metric .m-label { font-size: 11px; color: var(--text-sub); margin-bottom: 6px; }
+  .metric .m-value { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+  .metric .m-sub { font-size: 11px; color: var(--text-hint); margin-top: 4px; }
+  .metric.accent { background: var(--blue); border-color: var(--blue); }
+  .metric.accent .m-label { color: rgba(255,255,255,0.75); }
+  .metric.accent .m-value { color: #fff; }
+  .metric.accent .m-sub { color: rgba(255,255,255,0.6); }
+  .metric.green { background: #0f6e56; border-color: #0f6e56; }
+  .metric.green .m-label { color: rgba(255,255,255,0.75); }
+  .metric.green .m-value { color: #fff; }
+  .metric.green .m-sub { color: rgba(255,255,255,0.6); }
+
+  /* ===== STATUS BADGE ===== */
+  .status-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 99px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .status-confirmed { background: var(--s-confirmed); color: var(--s-confirmed-text); border-color: var(--s-confirmed-border); }
+  .status-cancel    { background: var(--s-cancel);    color: var(--s-cancel-text);    border-color: var(--s-cancel-border);    }
+  .status-denied    { background: var(--s-denied);    color: var(--s-denied-text);    border-color: var(--s-denied-border);    }
+  .status-request   { background: var(--s-request);   color: var(--s-request-text);   border-color: var(--s-request-border);   }
+  .status-other     { background: #f3e5f5; color: #6a1b9a; border-color: #ce93d8; }
+
+  /* ===== TABS ===== */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-radius: var(--radius) var(--radius) 0 0;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    overflow: hidden;
+    margin-bottom: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { background: var(--bg); }
+  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); background: var(--surface); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ===== CHARTS ===== */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 1.25rem;
+  }
+  @media (max-width: 640px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--text-sub); margin-bottom: 12px; }
+
+  /* ===== TABLE ===== */
+  .table-section {
+    background: var(--surface);
+    border-radius: 0 0 var(--radius) var(--radius);
+    border: 1px solid var(--border);
+    border-top: none;
+    overflow: hidden;
+  }
+  .table-toolbar {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    background: #fafafa;
+  }
+  .table-toolbar input, .table-toolbar select {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+  }
+  .table-toolbar input { flex: 1; min-width: 160px; }
+  .table-toolbar input:focus, .table-toolbar select:focus { border-color: var(--blue); }
+  .section-label { font-size: 12px; font-weight: 600; color: var(--text-sub); padding: 12px 16px 0; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left;
+    padding: 9px 12px;
+    background: #1a73e8;
+    color: #fff;
+    font-weight: 600;
+    font-size: 11px;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+  }
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  tr:nth-child(even) td { background: #fafbfd; }
+  tr:last-child td { border-bottom: none; }
+  .total-row td { font-weight: 700; background: var(--blue-light) !important; color: var(--blue); }
+
+  /* ステータス行色 */
+  tr.row-confirmed td { background: #f1faf3 !important; }
+  tr.row-cancel    td { background: #fff5f5 !important; }
+  tr.row-denied    td { background: #fffbf0 !important; }
+  tr.row-request   td { background: #f0f7ff !important; }
+
+  /* ===== 当日リスト ===== */
+  .date-selector {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: #fafafa;
+    flex-wrap: wrap;
+  }
+  .date-selector label { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+  .date-selector select {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+  }
+  .day-summary {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    padding: 10px 16px;
+    background: var(--blue-light);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--blue); font-weight: 600;
+  }
+  .print-btn {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 4px 14px;
+    border-radius: 99px;
+    border: 1px solid var(--blue);
+    background: var(--surface);
+    color: var(--blue);
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .print-btn:hover { background: var(--blue-light); }
+
+  /* ===== EMPTY ===== */
+  .empty {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--text-hint);
+  }
+  .empty .icon { font-size: 48px; margin-bottom: 1rem; }
+  .empty p { font-size: 14px; line-height: 1.7; }
+
+  #dashboard { display: none; }
+
+  /* 印刷スタイル */
+  @media print {
+    .app-header, .input-card, .filter-bar, .metrics, .tabs, #tab-charts, #tab-list, #tab-course, #tab-monthly { display: none !important; }
+    #tab-daily { display: block !important; }
+    .print-btn { display: none; }
+    body { background: white; }
+    .table-section { border: none; }
+    th { background: #333 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>🐄 牧場体験 予約管理アプリ</h1>
+  <span>スタッフ共有版</span>
+</div>
+
+<div class="main">
+
+  <!-- INPUT -->
+  <div class="input-card">
+    <div class="card-title">📋 スプレッドシートからデータを読み込む</div>
+    <div class="hint-box">
+      ① Googleスプレッドシートを開く　→　② 1行目（ヘッダー）からデータ最終行まで全て選択（Ctrl+A または手動選択）　→　③ Ctrl+C でコピー　→　④ 下のテキストエリアにCtrl+V で貼り付け　→　⑤「分析する」ボタンをクリック
+    </div>
+    <label>スプレッドシートのデータ（ヘッダー行を含めて貼り付けてください）</label>
+    <textarea id="csvInput" placeholder="ID	タイムスタンプ	予約（来店）日	予約開始時間	予約終了時間	ステータス	コース	お客様名（LINE名）　…（ここにCtrl+V）"></textarea>
+    <div class="btn-row">
+      <button class="btn primary" onclick="analyzeData()">📥 分析する</button>
+      <button class="btn ghost" onclick="loadSample()">サンプルで試す</button>
+      <button class="btn ghost" onclick="clearAll()">クリア</button>
+    </div>
+  </div>
+
+  <!-- EMPTY STATE -->
+  <div id="emptyState">
+    <div class="empty">
+      <div class="icon">🐄</div>
+      <p>スプレッドシートからデータをコピーして<br>「分析する」ボタンを押してください</p>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard">
+
+    <!-- FILTER -->
+    <div class="filter-bar">
+      <label>月フィルター：</label>
+      <select id="monthFilter" onchange="applyFilter()">
+        <option value="">全期間</option>
+      </select>
+      <label style="margin-left:8px">ステータス：</label>
+      <select id="statusFilter" onchange="applyFilter()">
+        <option value="">すべて</option>
+        <option value="予約確定">予約確定</option>
+        <option value="予約リクエスト">予約リクエスト</option>
+        <option value="キャンセル">キャンセル</option>
+        <option value="否認">否認</option>
+      </select>
+      <span class="badge" id="filterBadge">全件表示中</span>
+    </div>
+
+    <!-- METRICS -->
+    <div class="metrics" id="metricsArea"></div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('charts',this)">📊 グラフ</button>
+      <button class="tab-btn" onclick="switchTab('list',this)">📋 予約一覧</button>
+      <button class="tab-btn" onclick="switchTab('daily',this)">📅 当日リスト</button>
+      <button class="tab-btn" onclick="switchTab('course',this)">🎯 コース別</button>
+      <button class="tab-btn" onclick="switchTab('monthly',this)">📈 月別推移</button>
+    </div>
+
+    <!-- CHARTS TAB -->
+    <div class="tab-content active" id="tab-charts">
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">ステータス別 申込件数</div>
+          <div style="position:relative;height:220px"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">コース別 参加人数割合</div>
+          <div style="position:relative;height:220px"><canvas id="pieChart"></canvas></div>
+        </div>
+        <div class="chart-card full">
+          <div class="chart-title">月別 申込件数・参加者数推移</div>
+          <div style="position:relative;height:200px"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIST TAB -->
+    <div class="tab-content" id="tab-list">
+      <div class="table-section">
+        <div class="table-toolbar">
+          <input type="text" id="searchInput" placeholder="🔍 名前・電話番号・オプションで絞り込み" oninput="renderList()">
+          <select id="courseFilter" onchange="renderList()"><option value="">全コース</option></select>
+          <select id="listStatusFilter" onchange="renderList()">
+            <option value="">全ステータス</option>
+            <option value="予約確定">予約確定</option>
+            <option value="予約リクエスト">予約リクエスト</option>
+            <option value="キャンセル">キャンセル</option>
+            <option value="否認">否認</option>
+          </select>
+        </div>
+        <div class="section-label" id="listLabel">予約一覧</div>
+        <div class="table-wrap"><table id="listTable"></table></div>
+      </div>
+    </div>
+
+    <!-- DAILY TAB -->
+    <div class="tab-content" id="tab-daily">
+      <div class="table-section">
+        <div class="date-selector">
+          <label>体験実施日を選択：</label>
+          <select id="dateSelect" onchange="renderDaily()"><option value="">日付を選択</option></select>
+          <button class="print-btn" onclick="window.print()">🖨️ 印刷</button>
+        </div>
+        <div class="day-summary" id="daySummary" style="display:none"></div>
+        <div class="section-label" id="dailyLabel" style="padding-bottom:8px">参加者リスト</div>
+        <div class="table-wrap"><table id="dailyTable"></table></div>
+      </div>
+    </div>
+
+    <!-- COURSE TAB -->
+    <div class="tab-content" id="tab-course">
+      <div class="table-section">
+        <div class="section-label" style="padding-bottom:8px">コース別集計</div>
+        <div class="table-wrap"><table id="courseTable"></table></div>
+      </div>
+    </div>
+
+    <!-- MONTHLY TAB -->
+    <div class="tab-content" id="tab-monthly">
+      <div class="table-section">
+        <div class="section-label" style="padding-bottom:8px">月別売上・参加者数推移</div>
+        <div class="table-wrap"><table id="monthlyTable"></table></div>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+</div><!-- /main -->
+
+<script>
+let allData = [], filtered = [], charts = {};
+
+// ===== 料金設定 =====
+const PRICE_ADULT = 800;
+const PRICE_CHILD = 500;
+function calcFee(adults, children) { return adults * PRICE_ADULT + children * PRICE_CHILD; }
+
+// ===== ステータス判定 =====
+function statusClass(s) {
+  if (!s) return 'status-other';
+  if (s.includes('確定')) return 'status-confirmed';
+  if (s.includes('キャンセル')) return 'status-cancel';
+  if (s.includes('否認')) return 'status-denied';
+  if (s.includes('リクエスト')) return 'status-request';
+  return 'status-other';
+}
+function rowClass(s) {
+  if (!s) return '';
+  if (s.includes('確定')) return 'row-confirmed';
+  if (s.includes('キャンセル')) return 'row-cancel';
+  if (s.includes('否認')) return 'row-denied';
+  if (s.includes('リクエスト')) return 'row-request';
+  return '';
+}
+
+// ===== 日付パーサー =====
+function parseDate(str) {
+  if (!str) return null;
+  let s = String(str).replace(/[（）\(\)月火水木金土日\u3000]/g,' ').trim();
+  s = s.replace(/\./g,'/').replace(/\s+/g,' ').trim();
+  const m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (m) {
+    const d = new Date(+m[1], +m[2]-1, +m[3]);
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+function getYM(d) {
+  if (!d) return '不明';
+  return d.getFullYear()+'年'+(d.getMonth()+1)+'月';
+}
+function fmtDate(d) {
+  if (!d) return '';
+  return d.getFullYear()+'/'+(d.getMonth()+1).toString().padStart(2,'0')+'/'+d.getDate().toString().padStart(2,'0');
+}
+
+// ===== 金額パーサー =====
+function parseAmount(v) {
+  if (!v || v==='-') return 0;
+  return parseInt(String(v).replace(/[^\d]/g,'')) || 0;
+}
+
+// ===== 人数パーサー（「1人」「3人以上」など） =====
+function parsePeople(v) {
+  if (!v || v==='') return 0;
+  const m = String(v).match(/(\d+)/);
+  return m ? parseInt(m[1]) : 0;
+}
+
+// ===== TSVパーサー（実際のエルメ列構成に対応） =====
+// 列順: ID[0] タイムスタンプ[1] 予約日[2] 開始[3] 終了[4] ステータス[5] コース[6]
+//       LINE名[7] システム名[8] 決済金額[9] 決済ST[10] お名前[11]
+//       大人[12] 子供[13] 電話[14] オプション[15] 質問[16] メール[17]
+function parseTSV(raw) {
+  const lines = raw.trim().split('\n').filter(l=>l.trim());
+  if (lines.length < 2) return [];
+
+  // ヘッダー行を解析して列インデックスを動的に判定
+  const headers = lines[0].split('\t').map(h=>h.trim());
+  const idx = {
+    id:          findCol(headers, ['ID','id']),
+    ts:          findCol(headers, ['タイムスタンプ','申込日時']),
+    courseDate:  findCol(headers, ['予約（来店）日','体験実施日','予約日']),
+    startTime:   findCol(headers, ['予約開始時間','開始時間','開始']),
+    endTime:     findCol(headers, ['予約終了時間','終了時間','終了']),
+    status:      findCol(headers, ['ステータス','status']),
+    course:      findCol(headers, ['コース','コース名']),
+    lineName:    findCol(headers, ['お客様名（LINE名）','LINE名']),
+    sysName:     findCol(headers, ['お客様名（システム表示名）','システム名','お客様名（システム名）']),
+    amount:      findCol(headers, ['決済金額','金額']),
+    payStatus:   findCol(headers, ['決済ステータス','決済']),
+    realName:    findCol(headers, ['お名前を入力してください','お名前','本名']),
+    adults:      findCol(headers, ['大人参加人数','大人']),
+    children:    findCol(headers, ['子供参加人数','子供']),
+    phone:       findCol(headers, ['電話番号','電話']),
+    option:      findCol(headers, ['希望のオプション','オプション','希望オプション']),
+    question:    findCol(headers, ['その他質問など','その他質問','質問']),
+    email:       findCol(headers, ['メールアドレスを入力してください','メール','メールアドレス']),
+  };
+
+  const rows = [];
+  for (let i=1; i<lines.length; i++) {
+    const c = lines[i].split('\t');
+    if (c.length < 5) continue;
+    const g = j => (j>=0 && j<c.length) ? (c[j]||'').trim() : '';
+    const adults   = parsePeople(g(idx.adults));
+    const children = parsePeople(g(idx.children));
+    rows.push({
+      id:         g(idx.id),
+      tsRaw:      g(idx.ts),
+      tsDate:     parseDate(g(idx.ts)),
+      courseDateRaw: g(idx.courseDate),
+      courseDateObj: parseDate(g(idx.courseDate)),
+      startTime:  g(idx.startTime),
+      status:     g(idx.status),
+      course:     g(idx.course),
+      lineName:   g(idx.lineName),
+      sysName:    g(idx.sysName),
+      amount:     parseAmount(g(idx.amount)),
+      payStatus:  g(idx.payStatus),
+      realName:   g(idx.realName),
+      adults:     adults,
+      children:   children,
+      totalPeople: adults + children,
+      calcFee:    calcFee(adults, children),
+      phone:      g(idx.phone),
+      option:     g(idx.option),
+      question:   g(idx.question),
+      email:      g(idx.email),
+    });
+  }
+  return rows;
+}
+
+function findCol(headers, candidates) {
+  for (const c of candidates) {
+    const i = headers.findIndex(h => h.includes(c));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+// ===== 分析メイン =====
+function analyzeData() {
+  const raw = document.getElementById('csvInput').value;
+  if (!raw.trim()) { alert('データを貼り付けてください'); return; }
+  allData = parseTSV(raw);
+  if (!allData.length) { alert('データを読み取れませんでした。\nスプレッドシートのセルを選択してCtrl+Cでコピーし、貼り付けてください。'); return; }
+
+  // 月フィルター
+  const monthSet = new Set();
+  allData.forEach(r => { const ym=getYM(r.tsDate); if(ym!=='不明') monthSet.add(ym); });
+  const months = [...monthSet].sort();
+  const mf = document.getElementById('monthFilter');
+  mf.innerHTML = '<option value="">全期間</option>' + months.map(m=>`<option value="${m}">${m}</option>`).join('');
+
+  // 体験日セレクト（当日リスト用）
+  const dateSet = new Set();
+  allData.forEach(r => { if(r.courseDateRaw) dateSet.add(r.courseDateRaw); });
+  const dates = [...dateSet].sort((a,b)=>(parseDate(a)||0)-(parseDate(b)||0));
+  const ds = document.getElementById('dateSelect');
+  ds.innerHTML = '<option value="">日付を選択</option>' + dates.map(d=>`<option value="${d}">${d}</option>`).join('');
+
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  applyFilter();
+}
+
+function applyFilter() {
+  const sel = document.getElementById('monthFilter').value;
+  const stSel = document.getElementById('statusFilter').value;
+  filtered = [...allData];
+  if (sel) filtered = filtered.filter(r=>getYM(r.tsDate)===sel);
+  if (stSel) filtered = filtered.filter(r=>r.status===stSel);
+
+  const badge = document.getElementById('filterBadge');
+  const labels = [];
+  if (sel) labels.push(sel);
+  if (stSel) labels.push(stSel);
+  badge.textContent = labels.length ? `${labels.join(' / ')}：${filtered.length}件` : `全期間：${filtered.length}件`;
+
+  const courses = [...new Set(filtered.map(r=>r.course).filter(Boolean))].sort();
+  const cf = document.getElementById('courseFilter');
+  cf.innerHTML = '<option value="">全コース</option>'+courses.map(c=>`<option value="${c}">${c}</option>`).join('');
+
+  renderMetrics();
+  renderCharts();
+  renderList();
+  renderCourseTable();
+  renderMonthlyTable();
+}
+
+// ===== メトリクス =====
+function renderMetrics() {
+  const d = filtered;
+  const confirmed = d.filter(r=>r.status.includes('確定'));
+  const totalPeople   = confirmed.reduce((s,r)=>s+r.totalPeople,0);
+  const totalAdults   = confirmed.reduce((s,r)=>s+r.adults,0);
+  const totalChildren = confirmed.reduce((s,r)=>s+r.children,0);
+  const expectedFee   = confirmed.reduce((s,r)=>s+r.calcFee,0);  // 大人×800+子供×500
+  const totalRevenue  = d.reduce((s,r)=>s+r.amount,0);
+
+  document.getElementById('metricsArea').innerHTML = `
+    <div class="metric"><div class="m-label">総申込件数</div><div class="m-value">${d.length}</div><div class="m-sub">件</div></div>
+    <div class="metric"><div class="m-label" style="color:#2e7d32">予約確定</div><div class="m-value" style="color:#2e7d32">${confirmed.length}</div><div class="m-sub">件</div></div>
+    <div class="metric green"><div class="m-label">確定 合計参加者</div><div class="m-value">${totalPeople}</div><div class="m-sub">大人${totalAdults}＋子供${totalChildren}</div></div>
+    <div class="metric accent"><div class="m-label">売上見込み（確定分）</div><div class="m-value">¥${expectedFee.toLocaleString()}</div><div class="m-sub">大人×¥${PRICE_ADULT}・子供×¥${PRICE_CHILD}</div></div>
+    <div class="metric"><div class="m-label">エルメ決済済み</div><div class="m-value">${totalRevenue>0?'¥'+totalRevenue.toLocaleString():'-'}</div><div class="m-sub">決済金額の合計</div></div>
+    <div class="metric"><div class="m-label">キャンセル数</div><div class="m-value" style="color:#c62828">${d.filter(r=>r.status.includes('キャンセル')).length}</div><div class="m-sub">件</div></div>
+  `;
+}
+
+const COLORS = ['#1a73e8','#0f6e56','#d85a30','#d4537e','#ba7517','#639922','#e24b4a','#7f77dd','#534ab7','#185fa5'];
+const STATUS_COLORS = {'予約確定':'#2e7d32','予約リクエスト':'#1565c0','キャンセル':'#c62828','否認':'#e65100'};
+
+// ===== グラフ =====
+function renderCharts() {
+  const d = filtered;
+  ['statusChart','trendChart','pieChart'].forEach(id=>{ if(charts[id]){charts[id].destroy();delete charts[id];} });
+
+  // ステータス別件数
+  const sm={};
+  d.forEach(r=>{ const s=r.status||'不明'; sm[s]=(sm[s]||0)+1; });
+  const sKeys=['予約確定','予約リクエスト','キャンセル','否認'].filter(k=>sm[k]);
+  const otherKeys=Object.keys(sm).filter(k=>!['予約確定','予約リクエスト','キャンセル','否認'].includes(k));
+  const allSKeys=[...sKeys,...otherKeys];
+  const sColors=allSKeys.map(k=>STATUS_COLORS[k]||'#999');
+  charts.statusChart = new Chart(document.getElementById('statusChart'),{
+    type:'doughnut',
+    data:{labels:allSKeys,datasets:[{data:allSKeys.map(k=>sm[k]||0),backgroundColor:sColors,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:10},boxWidth:10,padding:8}}}}
+  });
+
+  // コース別参加者数（ドーナツ）
+  const cm2={};
+  d.filter(r=>r.status.includes('確定')).forEach(r=>{ const c=r.course||'未設定'; cm2[c]=(cm2[c]||0)+r.totalPeople; });
+  const cKeys2=Object.keys(cm2).sort((a,b)=>cm2[b]-cm2[a]).slice(0,8);
+  charts.pieChart = new Chart(document.getElementById('pieChart'),{
+    type:'doughnut',
+    data:{labels:cKeys2,datasets:[{data:cKeys2.map(k=>cm2[k]),backgroundColor:COLORS.slice(0,cKeys2.length),borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:10},boxWidth:10,padding:8}}}}
+  });
+
+  // 月別推移（折れ線+棒）
+  const mm={};
+  allData.forEach(r=>{ const ym=getYM(r.tsDate); if(ym==='不明')return; if(!mm[ym])mm[ym]={count:0,people:0}; mm[ym].count++; if(r.status.includes('確定'))mm[ym].people+=r.totalPeople; });
+  const mKeys=Object.keys(mm).sort();
+  charts.trendChart = new Chart(document.getElementById('trendChart'),{
+    type:'bar',
+    data:{
+      labels:mKeys,
+      datasets:[
+        {label:'申込件数',data:mKeys.map(m=>mm[m].count),backgroundColor:'rgba(26,115,232,0.7)',borderRadius:4,yAxisID:'y'},
+        {label:'確定参加者数',data:mKeys.map(m=>mm[m].people),type:'line',borderColor:'#0f6e56',backgroundColor:'rgba(15,110,86,0.1)',fill:true,tension:0.3,pointRadius:4,yAxisID:'y2'}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10},boxWidth:12}}},
+      scales:{
+        x:{ticks:{font:{size:10},autoSkip:false,maxRotation:45}},
+        y:{ticks:{font:{size:10},stepSize:1},title:{display:true,text:'件数',font:{size:10}}},
+        y2:{position:'right',ticks:{font:{size:10},stepSize:1},title:{display:true,text:'参加者数',font:{size:10}},grid:{drawOnChartArea:false}}
+      }
+    }
+  });
+}
+
+// ===== 予約一覧 =====
+function renderList() {
+  const q=(document.getElementById('searchInput').value||'').toLowerCase();
+  const cf=document.getElementById('courseFilter').value;
+  const sf=document.getElementById('listStatusFilter').value;
+  let d=[...filtered].sort((a,b)=>(b.tsDate||0)-(a.tsDate||0));
+  if(q) d=d.filter(r=>(r.realName+r.lineName+r.phone+r.option+r.course).toLowerCase().includes(q));
+  if(cf) d=d.filter(r=>r.course===cf);
+  if(sf) d=d.filter(r=>r.status===sf);
+  document.getElementById('listLabel').textContent=`予約一覧（${d.length}件）`;
+  document.getElementById('listTable').innerHTML=
+    `<thead><tr>${['申込日時','お名前','LINE名','コース','体験実施日','ステータス','大人','子供','合計人数','料金計算','電話番号','オプション'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>`+
+    '<tbody>'+d.map(r=>`<tr class="${rowClass(r.status)}">
+      <td>${r.tsDate?fmtDate(r.tsDate):r.tsRaw}</td>
+      <td>${r.realName||r.sysName||''}</td>
+      <td>${r.lineName||''}</td>
+      <td>${r.course||''}</td>
+      <td>${r.courseDateRaw||''}</td>
+      <td><span class="status-badge ${statusClass(r.status)}">${r.status||''}</span></td>
+      <td style="text-align:center">${r.adults>0?r.adults:''}</td>
+      <td style="text-align:center">${r.children>0?r.children:''}</td>
+      <td style="text-align:center;font-weight:600">${r.totalPeople>0?r.totalPeople:''}</td>
+      <td style="text-align:right;font-weight:600;color:#0f6e56">${r.calcFee>0?'¥'+r.calcFee.toLocaleString():'−'}</td>
+      <td>${r.phone||''}</td>
+      <td>${r.option||''}</td>
+    </tr>`).join('')+'</tbody>';
+}
+
+// ===== 当日リスト =====
+function renderDaily() {
+  const sel = document.getElementById('dateSelect').value;
+  if (!sel) {
+    document.getElementById('daySummary').style.display='none';
+    document.getElementById('dailyLabel').textContent='参加者リスト';
+    document.getElementById('dailyTable').innerHTML='';
+    return;
+  }
+  const d = allData.filter(r=>r.courseDateRaw===sel && r.status.includes('確定'));
+  const totalAdults   = d.reduce((s,r)=>s+r.adults,0);
+  const totalChildren = d.reduce((s,r)=>s+r.children,0);
+  const totalPeople   = d.reduce((s,r)=>s+r.totalPeople,0);
+  const totalFee      = d.reduce((s,r)=>s+r.calcFee,0);
+  document.getElementById('daySummary').style.display='flex';
+  document.getElementById('daySummary').innerHTML=
+    `<span>📅 ${sel}</span>
+     <span>確定件数：<strong>${d.length}件</strong></span>
+     <span>大人：<strong>${totalAdults}名</strong></span>
+     <span>子供：<strong>${totalChildren}名</strong></span>
+     <span>合計：<strong>${totalPeople}名</strong></span>
+     <span>料金合計：<strong>¥${totalFee.toLocaleString()}</strong></span>
+     <button class="print-btn" onclick="window.print()">🖨️ 印刷</button>`;
+  document.getElementById('dailyLabel').textContent=`${sel} 参加者リスト（${d.length}件）`;
+  document.getElementById('dailyTable').innerHTML=
+    `<thead><tr>${['#','お名前','電話番号','大人','子供','合計人数','料金計算','オプション','備考（質問）','確認'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>`+
+    '<tbody>'+d.map((r,i)=>`<tr>
+      <td style="text-align:center;color:var(--text-hint)">${i+1}</td>
+      <td><strong>${r.realName||r.sysName||r.lineName||''}</strong></td>
+      <td>${r.phone||''}</td>
+      <td style="text-align:center">${r.adults||0}<span style="font-size:10px;color:var(--text-hint)">名</span></td>
+      <td style="text-align:center">${r.children||0}<span style="font-size:10px;color:var(--text-hint)">名</span></td>
+      <td style="text-align:center;font-weight:700">${r.totalPeople||0}<span style="font-size:10px;color:var(--text-hint)">名</span></td>
+      <td style="text-align:right;font-weight:700;color:#0f6e56">${r.calcFee>0?'¥'+r.calcFee.toLocaleString():'−'}</td>
+      <td>${r.option||''}</td>
+      <td>${r.question||''}</td>
+      <td style="text-align:center">☐</td>
+    </tr>`).join('')+
+    `<tr class="total-row">
+      <td colspan="3" style="text-align:right">合計</td>
+      <td style="text-align:center">${totalAdults}名</td>
+      <td style="text-align:center">${totalChildren}名</td>
+      <td style="text-align:center">${totalPeople}名</td>
+      <td style="text-align:right">¥${totalFee.toLocaleString()}</td>
+      <td colspan="3"></td>
+    </tr></tbody>`;
+}
+
+// ===== コース別 =====
+function renderCourseTable() {
+  const d=filtered, cm={};
+  d.forEach(r=>{ const c=r.course||'未設定';
+    if(!cm[c])cm[c]={count:0,confirmed:0,adults:0,children:0,fee:0,cancel:0};
+    cm[c].count++;
+    if(r.status.includes('確定')){cm[c].confirmed++;cm[c].adults+=r.adults;cm[c].children+=r.children;cm[c].fee+=r.calcFee;}
+    if(r.status.includes('キャンセル'))cm[c].cancel++;
+  });
+  const entries=Object.entries(cm).sort((a,b)=>b[1].confirmed-a[1].confirmed);
+  const gc  =entries.reduce((s,[,d])=>s+d.confirmed,0);
+  const gp  =entries.reduce((s,[,d])=>s+d.adults+d.children,0);
+  const gfee=entries.reduce((s,[,d])=>s+d.fee,0);
+  document.getElementById('courseTable').innerHTML=
+    `<thead><tr>${['コース名','申込件数','確定件数','キャンセル','大人（確定）','子供（確定）','合計参加者','料金合計（確定）'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+
+    entries.map(([c,d])=>`<tr>
+      <td>${c}</td>
+      <td style="text-align:center">${d.count}</td>
+      <td style="text-align:center;color:var(--s-confirmed-text);font-weight:600">${d.confirmed}</td>
+      <td style="text-align:center;color:var(--s-cancel-text)">${d.cancel||0}</td>
+      <td style="text-align:center">${d.adults}</td>
+      <td style="text-align:center">${d.children}</td>
+      <td style="text-align:center;font-weight:700">${d.adults+d.children}</td>
+      <td style="text-align:right;font-weight:600;color:#0f6e56">${d.fee>0?'¥'+d.fee.toLocaleString():'−'}</td>
+    </tr>`).join('')+
+    `<tr class="total-row"><td>合計</td><td colspan="2" style="text-align:center">${gc}</td><td></td><td colspan="2"></td><td style="text-align:center">${gp}</td><td style="text-align:right">¥${gfee.toLocaleString()}</td></tr></tbody>`;
+}
+
+// ===== 月別推移 =====
+function renderMonthlyTable() {
+  const d=allData, mm={};
+  d.forEach(r=>{ const ym=getYM(r.tsDate); if(ym==='不明')return;
+    if(!mm[ym])mm[ym]={count:0,confirmed:0,adults:0,children:0,fee:0};
+    mm[ym].count++;
+    if(r.status.includes('確定')){mm[ym].confirmed++;mm[ym].adults+=r.adults;mm[ym].children+=r.children;mm[ym].fee+=r.calcFee;}
+  });
+  const months=Object.keys(mm).sort();
+  const gc   =months.reduce((s,m)=>s+mm[m].count,0);
+  const gconf=months.reduce((s,m)=>s+mm[m].confirmed,0);
+  const gp   =months.reduce((s,m)=>s+mm[m].adults+mm[m].children,0);
+  const gfee =months.reduce((s,m)=>s+mm[m].fee,0);
+  document.getElementById('monthlyTable').innerHTML=
+    `<thead><tr>${['月','申込件数','確定件数','確定 大人','確定 子供','確定 参加合計','料金合計（確定）'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+
+    months.map(m=>`<tr>
+      <td>${m}</td>
+      <td style="text-align:center">${mm[m].count}</td>
+      <td style="text-align:center;font-weight:600;color:var(--s-confirmed-text)">${mm[m].confirmed}</td>
+      <td style="text-align:center">${mm[m].adults}</td>
+      <td style="text-align:center">${mm[m].children}</td>
+      <td style="text-align:center;font-weight:700">${mm[m].adults+mm[m].children}</td>
+      <td style="text-align:right;font-weight:600;color:#0f6e56">${mm[m].fee>0?'¥'+mm[m].fee.toLocaleString():'−'}</td>
+    </tr>`).join('')+
+    `<tr class="total-row"><td>合計</td><td style="text-align:center">${gc}</td><td style="text-align:center">${gconf}</td><td colspan="2"></td><td style="text-align:center">${gp}</td><td style="text-align:right">¥${gfee.toLocaleString()}</td></tr></tbody>`;
+}
+
+// ===== サンプルデータ =====
+function loadSample() {
+  document.getElementById('csvInput').value =
+`ID\tタイムスタンプ\t予約（来店）日\t予約開始時間\t予約終了時間\tステータス\tコース\tお客様名（LINE名）\tお客様名（システム表示名）\t決済金額\t決済ステータス\tお名前を入力してください\t大人参加人数\t子供参加人数\t電話番号\t希望のオプション\tその他質問など\tメールアドレスを入力してください
+376209\t2026.03.12（木）20:42\t2026.03.13（金）\t09:00\t10:00\t予約確定\t午前の部\t土井理恵子\tどいりえこ\t-\t決済なし\tどいりえこ\t2人\t1人\t090-1234-5678\tバター作り\tなし\tmonamona.rieko0924@gmail.com
+398488\t2026.04.02（木）20:53\t2026.04.08（水）\t09:00\t10:00\tキャンセル\t午前の部\t山田花子\t山田花子\t-\t決済なし\t山田花子\t1\t0\t090-0000-0001\t\t\tyamada@example.com
+398508\t2026.04.02（木）21:14\t2026.04.08（水）\t09:00\t10:00\t予約確定\t午前の部\t鈴木太郎\t鈴木太郎\t1600\t決済なし\t鈴木太郎\t2\t2\t080-1111-2222\tジェラート試食\t乳アレルギーあり\tsuzuki@example.com
+398523\t2026.04.02（木）21:26\t2026.04.10（金）\t09:00\t10:00\t予約確定\t午前の部\t佐藤みなみ\t佐藤みなみ\t800\t決済なし\t佐藤みなみ\t1\t2\t070-3333-4444\tバター作り・ジェラート試食の二つ\t\tsato@example.com
+398527\t2026.04.02（木）21:29\t2026.04.10（金）\t09:00\t10:00\t否認\t午前の部\t田中一郎\t田中一郎\t-\t決済なし\t田中一郎\t0\t0\t\t\t\ttanaka@example.com
+398536\t2026.04.02（木）21:37\t2026.04.10（金）\t09:00\t10:00\t予約確定\t午前の部\t渡辺さくら\t渡辺さくら\t2400\t決済なし\t渡辺さくら\t2\t3\t090-5555-6666\tバター作り\tアレルギーなし\twatanabe@example.com
+398604\t2026.04.02（木）23:05\t2026.04.06（月）\t09:00\t10:00\t予約リクエスト\t午前の部\t伊藤ゆき\t伊藤ゆき\t-\t決済なし\t伊藤ゆき\t3\t2\t080-7777-8888\tジェラート試食\t\tito@example.com
+400905\t2026.04.05（日）14:54\t2026.04.06（月）\t09:00\t10:00\t予約確定\t午前の部\t土井理恵子\tどいりえこ\t800\t決済なし\tどいりえこ\t1\t2\t0123456789\tバター作り・ジェラート試食の二つ\tなし\tmonamona.rieko0924@gmail.com`;
+  analyzeData();
+}
+
+function clearAll() {
+  document.getElementById('csvInput').value='';
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('emptyState').style.display='block';
+  allData=[];filtered=[];
+  ['statusChart','trendChart','pieChart'].forEach(id=>{ if(charts[id]){charts[id].destroy();delete charts[id];} });
+}
+
+function switchTab(name,el) {
+  document.querySelectorAll('.tab-btn').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+</script>
+</body>
+</html>
